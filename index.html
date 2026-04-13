@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>RIASEC Career Profiling System</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        body {
+            font-family: Arial;
+            max-width: 800px;
+            margin: auto;
+            padding: 20px;
+            background: #f4f6f8;
+        }
+
+        h2 { text-align: center; }
+
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .question { margin-bottom: 20px; }
+
+        .progress-container {
+            background: #ddd;
+            border-radius: 20px;
+            margin-bottom: 20px;
+        }
+
+        .progress-bar {
+            height: 12px;
+            width: 0%;
+            background: #4CAF50;
+            border-radius: 20px;
+        }
+
+        button {
+            padding: 12px;
+            width: 100%;
+            font-size: 16px;
+            border: none;
+            border-radius: 8px;
+            margin-top: 10px;
+            cursor: pointer;
+        }
+
+        .btn {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .btn-print {
+            background: #333;
+            color: white;
+        }
+
+        .section {
+            margin-top: 15px;
+        }
+
+        #report {
+            margin-top: 20px;
+            padding: 15px;
+            background: #fff;
+            border-radius: 10px;
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+
+<h2>User Profiling System</h2>
+
+<div class="card">
+
+<div class="progress-container">
+    <div class="progress-bar" id="progressBar"></div>
+</div>
+
+<form id="quizForm"></form>
+
+<button class="btn" onclick="predict()">Generate Report</button>
+<button class="btn-print" onclick="printReport()">Print / Save PDF</button>
+
+<div id="report">
+
+    <h3>Career Profile Report</h3>
+
+    <div id="result"></div>
+
+    <canvas id="riasecChart"></canvas>
+
+    <div id="details"></div>
+
+</div>
+
+</div>
+
+<script>
+const questions = [
+    {id:"Complex_Computation", text:"I enjoy solving complex problems"},
+    {id:"Report_Writing", text:"I am comfortable writing structured reports"},
+    {id:"Handling_Machine_Tool", text:"I can operate machines/tools"},
+    {id:"Diagraming", text:"I like diagrams/visual thinking"},
+    {id:"Physical_Activity", text:"I prefer hands-on physical tasks"},
+    {id:"Event_Management", text:"I am good at organizing events"},
+    {id:"Scientific", text:"I enjoy scientific analysis"},
+    {id:"Numeracy", text:"I am confident with numbers"},
+    {id:"Idealistic", text:"I care about values and helping others"}
+];
+
+// Generate questionnaire
+const form = document.getElementById("quizForm");
+
+questions.forEach((q, i) => {
+    let div = document.createElement("div");
+    div.className = "question";
+
+    div.innerHTML = `<b>${i+1}. ${q.text}</b><br>
+    1 <input type="radio" name="${q.id}" value="1" onchange="updateProgress()">
+    2 <input type="radio" name="${q.id}" value="2" onchange="updateProgress()">
+    3 <input type="radio" name="${q.id}" value="3" onchange="updateProgress()">
+    4 <input type="radio" name="${q.id}" value="4" onchange="updateProgress()">
+    5 <input type="radio" name="${q.id}" value="5" onchange="updateProgress()">`;
+
+    form.appendChild(div);
+});
+
+// Progress bar
+function updateProgress() {
+    let answered = 0;
+    questions.forEach(q => {
+        if (document.querySelector(`input[name="${q.id}"]:checked`)) {
+            answered++;
+        }
+    });
+    document.getElementById("progressBar").style.width =
+        (answered / questions.length * 100) + "%";
+}
+
+// Convert Likert
+function getVal(id){
+    return parseInt(document.querySelector(`input[name="${id}"]:checked`).value);
+}
+
+// RIASEC scoring
+function computeRIASEC(x) {
+    let R=0, I=0, A=0, S=0, E=0, C=0;
+
+    if (x.Complex_Computation) I+=2;
+    if (x.Scientific) I+=2;
+    if (x.Diagraming) A+=2;
+
+    if (x.Physical_Activity) R+=2;
+    if (x.Handling_Machine_Tool) R+=2;
+
+    if (x.Idealistic) S+=2;
+    if (x.Report_Writing) S+=1;
+
+    if (x.Event_Management) E+=2;
+    if (x.Numeracy) E+=1;
+
+    if (x.Report_Writing) C+=2;
+    if (x.Numeracy) C+=1;
+
+    return [R,I,A,S,E,C];
+}
+
+// Radar chart
+let chartInstance = null;
+
+function drawChart(scores) {
+
+    let ctx = document.getElementById("riasecChart").getContext("2d");
+
+    if (chartInstance) chartInstance.destroy();
+
+    chartInstance = new Chart(ctx, {
+        type: 'radar',
+        data: {
+            labels: ['R','I','A','S','E','C'],
+            datasets: [{
+                label: 'RIASEC Profile',
+                data: scores
+            }]
+        },
+        options: {
+            scales: {
+                r: { beginAtZero: true, suggestedMax: 5 }
+            }
+        }
+    });
+}
+
+// Rule system
+function classify(x){
+
+    if (x.Complex_Computation){
+
+        if (x.Report_Writing){
+
+            if (x.Handling_Machine_Tool)
+                return ["Communicator","Demonstrative"];
+
+            if (x.Diagraming)
+                return ["Visionary","Idea"];
+
+            return ["Communicator","Non_Effective"];
+        }
+
+        return x.Physical_Activity ?
+            ["Visionary","X"] :
+            ["Strategist","Y"];
+    }
+
+    if (x.Event_Management){
+
+        if (x.Scientific)
+            return ["Communicator","Scientific"];
+
+        return x.Numeracy ?
+            ["Visionary","Entrepreneur"] :
+            ["Technician","Event Management"];
+    }
+
+    return x.Idealistic ?
+        ["Technician","FEFEELING"] :
+        ["Strategist","FEFEELING"];
+}
+
+// RIASEC mapping
+function mapToRIASEC(g,s){
+
+    if(g==="Visionary"&&s==="Idea") return "Investigative (I)";
+    if(g==="Visionary"&&s==="Entrepreneur") return "Enterprising (E)";
+    if(g==="Visionary") return "Investigative + Realistic";
+
+    if(g==="Technician") return "Social / Realistic";
+
+    if(g==="Communicator") return "Social + Enterprising";
+
+    if(g==="Strategist") return "Conventional (C)";
+
+    return "General";
+}
+
+// Training
+function training(x,g){
+
+    let t=[];
+
+    if(g==="Visionary"){
+        t.push("Innovation & Entrepreneurship Training");
+    }
+    if(g==="Communicator"){
+        t.push("Communication & Leadership Skills");
+    }
+    if(g==="Technician"){
+        t.push("TVET / Technical Skills Training");
+    }
+    if(g==="Strategist"){
+        t.push("Strategic Planning & Data Skills");
+    }
+
+    if(!x.Report_Writing) t.push("Report Writing Course");
+    if(!x.Numeracy) t.push("Basic Numeracy Training");
+    if(!x.Diagraming) t.push("Visual Thinking Skills");
+
+    return t;
+}
+
+// MAIN
+function predict(){
+
+    let x={};
+
+    for(let q of questions){
+        let val=document.querySelector(`input[name="${q.id}"]:checked`);
+        if(!val){ alert("Answer all questions"); return; }
+        x[q.id]=parseInt(val.value)>=3;
+    }
+
+    let [group,sub]=classify(x);
+    let riasec=mapToRIASEC(group,sub);
+    let scores=computeRIASEC(x);
+    let train=training(x,group);
+
+    drawChart(scores);
+
+    document.getElementById("report").style.display="block";
+
+    document.getElementById("result").innerHTML=
+    `<b>Group:</b> ${group}<br>
+     <b>Subtype:</b> ${sub}<br>
+     <b>RIASEC:</b> ${riasec}`;
+
+    document.getElementById("details").innerHTML=
+    `<div class="section"><b>Training Recommendations:</b><br>• ${train.join("<br>• ")}</div>
+     <div class="section"><b>Note:</b> This profile is based on behavioral self-assessment.</div>`;
+}
+
+// PRINT / PDF
+function printReport(){
+    window.print();
+}
+</script>
+
+</body>
+</html>
